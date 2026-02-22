@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SS会計 AIサポートボット</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root {
+    --primary: #1a3a5c;
+    --accent: #e8720c;
+    --accent-light: #f59a4f;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1e2a38;
+    --text-muted: #6b7c93;
+    --border: #dde3ee;
+    --shadow: 0 4px 24px rgba(26,58,92,0.10);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .demo-wrapper {
+    width: 100%;
+    max-width: 1100px;
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .left-panel { display: flex; flex-direction: column; gap: 18px; }
+
+  .brand-card {
+    background: var(--primary);
+    border-radius: var(--radius);
+    padding: 26px 22px;
+    color: white;
+    position: relative;
+    overflow: hidden;
+  }
+  .brand-card::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 150px; height: 150px;
+    border-radius: 50%;
+    background: rgba(232,114,12,0.18);
+  }
+  .brand-logo { font-size: 22px; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 4px; position: relative; z-index:1; }
+  .brand-logo span { color: var(--accent-light); }
+  .brand-subtitle { font-size: 11px; opacity: 0.7; letter-spacing: 0.08em; font-weight: 300; position: relative; z-index:1; }
+  .bot-status { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 12px; opacity: 0.9; position: relative; z-index:1; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,0.3); animation: pulse-green 2s infinite; }
+  @keyframes pulse-green {
+    0%,100% { box-shadow: 0 0 0 3px rgba(74,222,128,0.3); }
+    50% { box-shadow: 0 0 0 6px rgba(74,222,128,0.1); }
+  }
+
+  .info-card { background: var(--card); border-radius: var(--radius); padding: 18px; border: 1px solid var(--border); }
+  .info-card h3 { font-size: 11px; font-weight: 700; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 12px; }
+  .category-list { display: flex; flex-direction: column; gap: 5px; }
+  .category-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); cursor: pointer; font-size: 13px; color: var(--text);
+    font-family: inherit; transition: all 0.16s; text-align: left;
+  }
+  .category-btn:hover { background: var(--primary); color: white; border-color: var(--primary); }
+  .cat-icon {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: rgba(26,58,92,0.08); display: flex; align-items: center;
+    justify-content: center; font-size: 13px; flex-shrink: 0; transition: background 0.16s;
+  }
+  .category-btn:hover .cat-icon { background: rgba(255,255,255,0.18); }
+
+  .notice-card { background: linear-gradient(135deg, #fff8f3, #fff3e8); border: 1px solid #f5cfa0; border-radius: var(--radius); padding: 14px 16px; font-size: 12px; color: #7a4a1a; line-height: 1.6; }
+  .notice-card strong { color: var(--accent); }
+
+  .chat-container {
+    background: var(--card);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    display: flex; flex-direction: column;
+    height: 640px; overflow: hidden;
+  }
+
+  .chat-header {
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px; background: white;
+  }
+  .chat-avatar {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: linear-gradient(135deg, var(--primary), #2d5fa0);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; box-shadow: 0 2px 8px rgba(26,58,92,0.25); flex-shrink: 0;
+  }
+  .chat-header-info { flex: 1; }
+  .chat-header-name { font-size: 14px; font-weight: 700; color: var(--text); }
+  .chat-header-desc { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+  .chat-messages {
+    flex: 1; overflow-y: auto; padding: 20px;
+    display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth;
+  }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg { display: flex; gap: 9px; animation: msg-in 0.22s ease; }
+  @keyframes msg-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+  .msg.user { flex-direction: row-reverse; }
+
+  .msg-avatar { width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .msg.bot .msg-avatar { background: linear-gradient(135deg, var(--primary), #2d5fa0); }
+  .msg.user .msg-avatar { background: linear-gradient(135deg, var(--accent), var(--accent-light)); }
+
+  .msg-bubble {
+    max-width: 80%; padding: 11px 15px; border-radius: 13px;
+    font-size: 13px; line-height: 1.65;
+  }
+  .msg.bot .msg-bubble { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-top-left-radius: 4px; }
+  .msg.user .msg-bubble { background: var(--primary); color: white; border-top-right-radius: 4px; }
+  .msg-bubble b { font-weight: 700; color: var(--primary); }
+  .msg.user .msg-bubble b { color: var(--accent-light); }
+
+  .step { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; }
+  .step-num {
+    background: var(--accent); color: white; border-radius: 50%;
+    width: 17px; height: 17px; font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;
+  }
+
+  .quick-replies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .quick-reply-btn {
+    padding: 5px 11px; border-radius: 20px; border: 1.5px solid var(--primary);
+    background: white; color: var(--primary); font-size: 11.5px; font-family: inherit;
+    cursor: pointer; transition: all 0.14s; font-weight: 500;
+  }
+  .quick-reply-btn:hover { background: var(--primary); color: white; }
+
+  .contact-cta { background: linear-gradient(135deg, #fff8f3, #fff3e8); border: 1px solid #f5cfa0; border-radius: 9px; padding: 9px 12px; margin-top: 7px; font-size: 12px; color: #7a4a1a; }
+  .contact-link { color: var(--accent); font-weight: 700; text-decoration: none; cursor: pointer; }
+  .contact-link:hover { text-decoration: underline; }
+
+  .typing-indicator { display: flex; gap: 9px; align-items: center; }
+  .typing-dots { display: flex; gap: 4px; padding: 11px 15px; background: var(--bg); border: 1px solid var(--border); border-radius: 13px; border-top-left-radius: 4px; }
+  .typing-dots span { width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); animation: typing 1.2s infinite; }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing { 0%,60%,100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+  .chat-input-area { padding: 14px 20px; border-top: 1px solid var(--border); background: white; }
+  .input-row { display: flex; gap: 9px; align-items: center; }
+  .chat-input {
+    flex: 1; padding: 11px 15px; border-radius: 11px; border: 1.5px solid var(--border);
+    font-size: 13px; font-family: inherit; color: var(--text); outline: none;
+    transition: border-color 0.16s; background: var(--bg);
+  }
+  .chat-input:focus { border-color: var(--primary); background: white; }
+  .chat-input::placeholder { color: var(--text-muted); }
+  .send-btn {
+    width: 42px; height: 42px; border-radius: 11px; background: var(--primary);
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: white; transition: all 0.16s; flex-shrink: 0;
+  }
+  .send-btn:hover { background: #2d5fa0; transform: scale(1.05); }
+  .input-hint { font-size: 11px; color: var(--text-muted); margin-top: 7px; text-align: center; }
+
+  .admin-tag {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: #f1f5fe; color: #3b62c4; border: 1px solid #c7d6f7;
+    border-radius: 5px; font-size: 10px; font-weight: 700; padding: 1px 7px;
+    margin-left: 5px; font-family: 'IBM Plex Mono', monospace;
+  }
+
+  @media (max-width: 700px) {
+    .demo-wrapper { grid-template-columns: 1fr; }
+    .chat-container { height: 520px; }
+  }
+</style>
+</head>
+<body>
+<div class="demo-wrapper">
+  <div class="left-panel">
+    <div class="brand-card">
+      <div class="brand-logo">SS<span>会計</span></div>
+      <div class="brand-subtitle">統合ERPパッケージ / SUPPORT BOT</div>
+      <div class="bot-status"><div class="status-dot"></div><span>AIボット 稼働中</span></div>
+    </div>
+
+    <div class="info-card">
+      <h3>カテゴリから探す</h3>
+      <div class="category-list">
+        <button class="category-btn" onclick="sendQuick('ログインについて教えてください')"><div class="cat-icon">🔑</div>ログイン・初期設定</button>
+        <button class="category-btn" onclick="sendQuick('取引先の登録方法を教えてください')"><div class="cat-icon">🏢</div>取引先管理</button>
+        <button class="category-btn" onclick="sendQuick('見積書の作り方を教えてください')"><div class="cat-icon">📋</div>見積・受発注</button>
+        <button class="category-btn" onclick="sendQuick('請求書の発行方法を教えてください')"><div class="cat-icon">🧾</div>請求・支払管理</button>
+        <button class="category-btn" onclick="sendQuick('勘定科目の設定方法を教えてください')"><div class="cat-icon">📊</div>会計・仕訳設定</button>
+        <button class="category-btn" onclick="sendQuick('インボイス制度への対応を教えてください')"><div class="cat-icon">🇯🇵</div>インボイス対応</button>
+        <button class="category-btn" onclick="sendQuick('データのインポート方法を教えてください')"><div class="cat-icon">📥</div>インポート・エクスポート</button>
+        <button class="category-btn" onclick="sendQuick('製品の登録方法を教えてください')"><div class="cat-icon">📦</div>製品・サービス管理</button>
+      </div>
+    </div>
+
+    <div class="notice-card">
+      <strong>💡 このボットについて</strong><br>
+      マニュアルのQ&Aを事前登録。解決しない場合は担当者へご案内。
+    </div>
+  </div>
+
+  <div class="chat-container">
+    <div class="chat-header">
+      <div class="chat-avatar">🤖</div>
+      <div class="chat-header-info">
+        <div class="chat-header-name">SS会計サポートボット<span class="admin-tag">⚙ Q&amp;A管理</span></div>
+        <div class="chat-header-desc">マニュアルベース回答</div>
+      </div>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+      <div class="msg bot">
+        <div class="msg-avatar">🤖</div>
+        <div>
+          <div class="msg-bubble">SS会計サポートボットです！👋<br><br>ご利用中のシステムに関するご質問にお答えします。<br><b>左のカテゴリ</b>から選ぶか、直接ご質問をどうぞ。</div>
+          <div class="quick-replies">
+            <button class="quick-reply-btn" onclick="sendQuick('ログインできない場合はどうすればいいですか')">🔑 ログインできない</button>
+            <button class="quick-reply-btn" onclick="sendQuick('見積書の作り方を教えてください')">📋 見積書の作成</button>
+            <button class="quick-reply-btn" onclick="sendQuick('インボイス制度への対応を教えてください')">🇯🇵 インボイス対応</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <div class="input-row">
+        <input type="text" class="chat-input" id="chatInput" placeholder="質問を入力してください（例：請求書の作り方）" onkeydown="if(event.key==='Enter') sendMessage()" autocomplete="off"/>
+        <button class="send-btn" onclick="sendMessage()">➤</button>
+      </div>
+      <div class="input-hint">解決しない場合は担当者へご案内します</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const QA_DATABASE = [
+  {
+    keywords: ['ログイン', 'サインイン', 'ログインできない', 'アクセス'],
+    question: 'ログインについて',
+    answer: 'ログインには<b>URL・ログインID（メールアドレス）・パスワード</b>が必要です。',
+    steps: ['案内されたURLにアクセスする','ログインID（メールアドレス）を入力','パスワードを入力して「ログイン」ボタンをクリック'],
+    followups: ['パスワードを忘れた場合はどうすればいいですか', '初期設定について教えてください']
+  },
+  {
+    keywords: ['パスワード', 'パスワード忘れ', 'パスワードを忘れた', '再設定', 'パスワードをお忘れ'],
+    question: 'パスワードを忘れた場合',
+    answer: 'ログイン画面の<b>「パスワードをお忘れか？」</b>リンクから再設定できます。',
+    steps: ['ログイン画面の「パスワードをお忘れか？」をクリック','ログインIDとセキュリティコードを入力','「パスワードを再生成して送信する」をクリック','メールで届いた「パスワードの変更を確定する」リンクをクリック'],
+    followups: ['ログインについて教えてください', '初期設定について教えてください']
+  },
+  {
+    keywords: ['初期設定', '最初の設定', '会社情報', '法人', '必須入力', '初期'],
+    question: '初期設定の方法',
+    answer: '最初に<b>会社情報</b>の設定が必要です。ヘッダーの「ホーム」→「法人/組織」から設定画面を開いてください。',
+    steps: ['ヘッダーの「ホーム」→「法人/組織」をクリック','会社名・国（日本）・郵便番号・都道府県・住所を入力','ロゴをアップロード（任意）','画面下の「保存」ボタンをクリック'],
+    note: '会社名・郵便番号・住所は請求書に印字されるため必須です。インボイス登録番号を入力すると請求書に表示されます。',
+    followups: ['勘定科目の設定方法を教えてください', '口座登録の方法を教えてください']
+  },
+  {
+    keywords: ['勘定科目', '会計設定', '仕訳', '科目', '勘定'],
+    question: '勘定科目の設定',
+    answer: 'ヘッダーの<b>「会計」→「設定」→「勘定科目表」</b>から設定できます。',
+    steps: ['ヘッダーの「会計」をクリック','左メニューの「設定」→「勘定科目表」をクリック','右上の「＋」ボタンで科目を追加','紫色の太字（必須）を入力して「保存」をクリック'],
+    note: 'アクティブな勘定科目表として「日本」が事前設定されています。必要に応じて追加・編集してください。',
+    followups: ['口座登録の方法を教えてください', '請求書の発行方法を教えてください']
+  },
+  {
+    keywords: ['口座', '銀行', '振込先', '口座登録'],
+    question: '口座登録の方法',
+    answer: 'ヘッダーの<b>「銀行|現金」→「＋」ボタン</b>から口座を登録します。ここで登録した口座が請求書の振込先に表示されます。',
+    steps: ['ヘッダーの「銀行|現金」を選択','右上の「＋」ボタンをクリック','銀行名・支店名・口座種類・口座番号・名義を入力','「口座を作成」をクリック'],
+    followups: ['請求書の発行方法を教えてください']
+  },
+  {
+    keywords: ['取引先', '顧客', '仕入先', '取引先登録', '取引先追加', '取引先 登録'],
+    question: '取引先の登録方法',
+    answer: 'ヘッダーの<b>「取引先」→「新規取引先」</b>から登録できます。',
+    steps: ['ヘッダーの「取引先」をクリック','左メニューの「新規取引先」を選択（または一覧の「＋」ボタン）','取引先名などを入力（郵便番号から住所が自動入力されます）','紫色の太字（必須）を入力して「取引先を作成」をクリック'],
+    note: 'お客様コード・仕入先コードは自動入力されますが変更可能です。',
+    followups: ['取引先の削除方法を教えてください', '見積書の作り方を教えてください']
+  },
+  {
+    keywords: ['取引先 削除', '取引先削除', '取引先 消す', '取引先 消したい'],
+    question: '取引先の削除方法',
+    answer: '取引先の詳細画面の<b>「削除する」ボタン</b>から削除します。<br>⚠️ <b>削除後は復元できません</b>。慎重に操作してください。',
+    steps: ['ヘッダー「取引先」→「リスト」を開く','削除したい取引先名をクリック','「削除する」ボタンをクリック','確認ポップアップで「はい」を選択'],
+    note: '複数件の一括削除：一覧でチェックボックスを選択→「アクションを選択→削除する→確定する」で実行できます。',
+    followups: ['取引先の登録方法を教えてください']
+  },
+  {
+    keywords: ['見積', '見積書', '見積もり', '見積書 作成', '見積書 発行', '見積 作り方'],
+    question: '見積書の作成方法',
+    answer: 'ヘッダーの<b>「受発注」→「見積」→「新規見積」</b>から作成します。',
+    steps: ['「受発注」→「見積」→「新規見積」をクリック','顧客・見積日・支払条件・支払方法を設定','「下書き作成」をクリック','登録済み商品は「事前定義された製品/サービス」から選択（消費税・単価が自動入力）','未登録商品は「フリーテキストアイテム」に手動入力して「加える」をクリック','確定する場合は「確定」ボタンをクリック'],
+    followups: ['受注書の作成方法を教えてください', '請求書の発行方法を教えてください']
+  },
+  {
+    keywords: ['受注', '受注書', '受注書 作成', '受注管理', '受注 方法'],
+    question: '受注書の作成方法',
+    answer: 'ヘッダーの<b>「受発注」→「受注」→「新規受注書」</b>から作成します。',
+    steps: ['「受発注」→左メニュー「新規受注書」を選択','顧客情報・日付・支払条件などを入力して下書き作成','明細（製品/サービス）を追加','「検証を行い確認済みにする」をクリック','「受注品を発送済みにする」をクリック','「受注の請求書を作成」から請求書へ'],
+    followups: ['請求書の発行方法を教えてください', '発注書の作成方法を教えてください']
+  },
+  {
+    keywords: ['発注', '発注書', '発注書 作成', '発注管理', '仕入', '発注 方法'],
+    question: '発注書の作成方法',
+    answer: 'ヘッダーの<b>「受発注」→「発注書」→「新規発注書」</b>から作成します。',
+    steps: ['「受発注」→「発注書」→「新規発注書」をクリック','仕入先・発注日などを入力して下書き作成','「確定および承認」→「注文済にする」','納品後：「発注の受領を行う」','「入荷書の作成」→「支払明細書を作成」→「支払を登録」→「支払を確定」→「支払済への状態更新」'],
+    followups: ['受注書の作成方法を教えてください']
+  },
+  {
+    keywords: ['請求書', '請求書 作成', '請求書 発行', '請求管理', '請求 方法'],
+    question: '請求書の発行方法',
+    answer: '受注書から作成するか、<b>「受発注」→「請求書」</b>から直接作成できます。',
+    steps: ['受注書を開き「受注の請求書を作成」をクリック（受注から作成する場合）','または「受発注」→「請求書」→「新規請求書」から直接作成','取引先・請求日・支払期限・明細を入力','「確定」ボタンで請求書を確定','「請求書の支払を処理する」から支払処理'],
+    note: '振込先を表示させるには事前に口座登録が必要です。インボイス登録番号を設定すると請求書に表示されます。',
+    followups: ['インボイス制度への対応を教えてください', '口座登録の方法を教えてください']
+  },
+  {
+    keywords: ['インボイス', '適格請求書', 'インボイス制度', '登録番号', '消費税', 'インボイス対応'],
+    question: 'インボイス制度への対応',
+    answer: 'SS会計は<b>インボイス制度（適格請求書等保存方式）</b>に対応しています。',
+    steps: ['ヘッダー「ホーム」→「法人/組織」を開く','インボイス登録番号を入力して保存','以降、請求書にインボイス登録番号が自動表示される','消費税率は製品・サービス登録時に設定可能'],
+    note: '適格請求書発行事業者（登録事業者）のみが適格請求書（インボイス）を交付できます。令和5年10月1日より開始。',
+    followups: ['請求書の発行方法を教えてください', '初期設定について教えてください']
+  },
+  {
+    keywords: ['製品', '製品登録', '商品登録', '製品 追加', '製品 作成'],
+    question: '製品の登録方法',
+    answer: 'ヘッダーの<b>「製品|サービス」→「製品の新規登録」</b>から登録します。',
+    steps: ['「製品|サービス」→「製品の新規登録」をクリック','製品コード（一意な値）・製品名・状態を入力','単価・消費税率なども設定','「作成」ボタンをクリック'],
+    note: '製品コードは請求書に記載されるため、取引先に見えても問題のないコードを設定してください。',
+    followups: ['サービスの登録方法を教えてください', '見積書の作り方を教えてください']
+  },
+  {
+    keywords: ['サービス', 'サービス登録', 'サービス 追加', 'サービス 作成'],
+    question: 'サービスの登録方法',
+    answer: 'ヘッダーの<b>「製品|サービス」→「サービスの新規登録」</b>から登録します。製品と異なり、重さやサイズの入力項目はありません。',
+    steps: ['「製品|サービス」→「サービスの新規登録」をクリック','サービスコード・サービス名・状態を入力','「作成」ボタンをクリック'],
+    followups: ['製品の登録方法を教えてください']
+  },
+  {
+    keywords: ['倉庫', '倉庫登録', '在庫', '入荷', '倉庫管理'],
+    question: '倉庫の登録・管理',
+    answer: 'ヘッダーの<b>「製品|サービス」→「倉庫」→「新規倉庫」</b>から登録します。',
+    steps: ['「製品|サービス」→「倉庫」→「新規倉庫」をクリック','倉庫名など必須項目（紫色）を入力','親倉庫を設定すると階層管理も可能','「作成」をクリック'],
+    note: '入荷処理は「製品|サービス」→「入荷」→「新規入荷」から行います。',
+    followups: ['発注書の作成方法を教えてください']
+  },
+  {
+    keywords: ['インポート', 'import', 'データ取り込み', 'CSVインポート', 'データインポート', 'インポート方法'],
+    question: 'データのインポート方法',
+    answer: 'SS会計ではCSV等のデータをインポートして一括登録できます。',
+    steps: ['対象メニュー（取引先、製品など）の「インポート」を選択','テンプレートをダウンロードして必要なデータを入力','ファイルをアップロードして取り込み実行'],
+    note: 'インポート・エクスポートの詳細はマニュアルの125〜134ページをご参照ください。',
+    followups: ['データのエクスポート方法を教えてください']
+  },
+  {
+    keywords: ['エクスポート', 'export', 'データ出力', 'ダウンロード', 'エクスポート方法'],
+    question: 'データのエクスポート方法',
+    answer: '各一覧画面の<b>「エクスポート」ボタン</b>からデータを出力できます。',
+    steps: ['エクスポートしたい一覧画面を開く','「エクスポート」ボタンをクリック','出力形式・項目を選択して実行','ファイルをダウンロード'],
+    note: '元帳仕訳のエクスポートは「会計」メニューから行えます。',
+    followups: ['データのインポート方法を教えてください']
+  },
+  {
+    keywords: ['連絡先', '住所', '担当者', '連絡先登録', '連絡先 追加'],
+    question: '連絡先・住所の登録',
+    answer: '取引先に紐づく連絡先・発送先住所を登録できます。ヘッダー<b>「取引先」→「連絡先/住所」→「新規 連絡先/住所」</b>から。',
+    steps: ['「取引先」→「連絡先/住所」→「新規 連絡先/住所」をクリック','姓/ラベル（表示名）と関連付ける取引先を選択','住所・電話番号などを入力','「加える」ボタンをクリック'],
+    followups: ['取引先の登録方法を教えてください']
+  },
+  {
+    keywords: ['料金', 'プラン', '費用', '月額', 'ライト', 'ミディアム', 'スタンダード', 'プレミアム', '値段', '価格'],
+    question: '料金プランについて',
+    answer: 'SS会計には4つのプランがあります：<br><br><b>ライト</b>：¥3,000/月（初期費用¥100,000・請求書5件/月・取引先100件）<br><b>ミディアム</b>：¥58,000/月（初期費用¥200,000・請求書15件/月・取引先1,000件）<br><b>スタンダード</b>：¥118,000/月（初期費用¥300,000・請求書100件/月）<br><b>プレミアム</b>：¥198,000/月（初期費用¥500,000・請求書1,000件/月）',
+    note: 'プランの詳細・変更はお問い合わせください。',
+    contactPrompt: true,
+    followups: []
+  }
+];
+
+const FALLBACK = {
+  answer: '申し訳ございません、ご質問に一致する情報が見つかりませんでした。<br><br>担当者へお問い合わせいただくか、よくある質問カテゴリから再度お探しください。',
+  contactPrompt: true
+};
+
+function findAnswer(query) {
+  const q = query.toLowerCase().replace(/[　 ]/g, '');
+  let best = null, bestScore = 0;
+  for (const item of QA_DATABASE) {
+    let score = 0;
+    for (const kw of item.keywords) {
+      const kwn = kw.toLowerCase().replace(/[　 ]/g, '');
+      if (q.includes(kwn)) score += kwn.length;
+    }
+    if (score > bestScore) { bestScore = score; best = item; }
+  }
+  return bestScore > 0 ? best : null;
+}
+
+const messagesEl = document.getElementById('chatMessages');
+const inputEl = document.getElementById('chatInput');
+
+function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+function appendMessage(role, html, followups, contactPrompt) {
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  const ava = role === 'bot' ? '🤖' : '👤';
+  let extra = '';
+  if (followups && followups.length) {
+    extra += '<div class="quick-replies">';
+    followups.forEach(f => { extra += `<button class="quick-reply-btn" onclick="sendQuick('${f.replace(/'/g,"&#39;")}')">${f}</button>`; });
+    extra += '</div>';
+  }
+  if (contactPrompt) {
+    extra += `<div class="contact-cta">解決しない場合は <a class="contact-link" onclick="alert('お問い合わせフォームへ移動します。\\n電話: 03-6277-2990（平日9時〜18時）\\nEmail: it@s-spartners.co.jp')">📧 担当者へお問い合わせ</a>ください。<br><small>電話: 03-6277-2990（平日9〜18時）</small></div>`;
+  }
+  div.innerHTML = `<div class="msg-avatar">${ava}</div><div><div class="msg-bubble">${html}</div>${extra}</div>`;
+  messagesEl.appendChild(div);
+  scrollToBottom();
+}
+
+function buildHTML(item) {
+  let html = item.answer;
+  if (item.steps && item.steps.length) {
+    html += '<br><br>';
+    item.steps.forEach((s, i) => { html += `<div class="step"><div class="step-num">${i+1}</div><div>${s}</div></div>`; });
+  }
+  if (item.note) { html += `<br><small style="color:#6b7c93;font-size:11.5px;">📌 ${item.note}</small>`; }
+  return html;
+}
+
+function showTyping() {
+  const el = document.createElement('div');
+  el.className = 'msg bot typing-indicator'; el.id = 'typingIndicator';
+  el.innerHTML = `<div class="msg-avatar">🤖</div><div class="typing-dots"><span></span><span></span><span></span></div>`;
+  messagesEl.appendChild(el); scrollToBottom();
+}
+function hideTyping() { const el = document.getElementById('typingIndicator'); if(el) el.remove(); }
+
+function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+  inputEl.value = '';
+  appendMessage('user', text);
+  showTyping();
+  setTimeout(() => {
+    hideTyping();
+    const match = findAnswer(text);
+    if (match) {
+      appendMessage('bot', buildHTML(match), match.followups, match.contactPrompt);
+    } else {
+      appendMessage('bot', FALLBACK.answer,
+        ['ログインについて教えてください','見積書の作り方を教えてください','請求書の発行方法を教えてください'],
+        true);
+    }
+  }, 600 + Math.random() * 400);
+}
+
+function sendQuick(text) { inputEl.value = text; sendMessage(); }
+</script>
+</body>
+</html>
